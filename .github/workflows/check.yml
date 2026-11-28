@@ -50,13 +50,13 @@ jobs:
           archive: false
 
       - uses: actions/upload-artifact@v7
-        if: hashFiles('out/*-x86_64-*.zip') != ''
         with:
           path: out/*-x86_64-*.zip
           archive: false
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
-        if: hashFiles('out/*-x86_64-*.zip.sha256sum') != ''
         with:
           path: out/*-x86_64-*.zip.sha256sum
           archive: false
+          if-no-files-found: ignore
