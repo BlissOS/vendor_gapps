@@ -14,11 +14,20 @@ jobs:
           sudo unzip -d /usr/bin aapt2.jar aapt2
           rm aapt2.jar
 
+      # LFS required: x86_64 priv-app apks are Git LFS objects; without this,
+      # aapt2 sees pointer stubs ("failed opening zip: Invalid file").
       - uses: actions/checkout@v6
+        with:
+          lfs: true
 
       - run: ./cicd/verify-permissions.py
 
-      - run: make gapps_arm gapps_arm64
+      # arm/arm64 always; x86_64 when present (BlissOS fork).
+      - run: |
+          make gapps_arm gapps_arm64
+          if [ -f x86_64/x86_64-vendor.mk ]; then
+            make gapps_x86_64
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
@@ -38,4 +47,16 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: out/*-arm64-*.zip.sha256sum
+          archive: false
+
+      - uses: actions/upload-artifact@v7
+        if: hashFiles('out/*-x86_64-*.zip') != ''
+        with:
+          path: out/*-x86_64-*.zip
+          archive: false
+
+      - uses: actions/upload-artifact@v7
+        if: hashFiles('out/*-x86_64-*.zip.sha256sum') != ''
+        with:
+          path: out/*-x86_64-*.zip.sha256sum
           archive: false
