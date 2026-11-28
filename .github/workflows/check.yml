@@ -20,6 +20,11 @@ jobs:
         with:
           lfs: true
 
+      - run: ./cicd/materialize-sign-keys.sh
+        env:
+          GAPPS_ZIP_SIGN_PK8_BASE64: ${{ secrets.GAPPS_ZIP_SIGN_PK8_BASE64 }}
+          GAPPS_ZIP_SIGN_X509_PEM: ${{ secrets.GAPPS_ZIP_SIGN_X509_PEM }}
+
       - run: ./cicd/verify-permissions.py
 
       # arm/arm64 always; x86_64 when present (BlissOS fork).

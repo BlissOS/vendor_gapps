@@ -21,7 +21,17 @@ GAPPS_BUILD_META = GAPPS_BUILD / "meta"
 GAPPS_BUILD_SIGN = GAPPS_BUILD / "sign"
 GAPPS_BUILD_SIGN_APKSIGNER = GAPPS_BUILD_SIGN / "apksigner.jar"
 GAPPS_BUILD_SIGN_SIGNAPK = GAPPS_BUILD_SIGN / "signapk.jar"
-GAPPS_BUILD_SIGN_TESTKEY = GAPPS_BUILD_SIGN / "testkey"
+# Prefer BlissOS release key (from CI secrets / cicd/materialize-sign-keys.sh),
+# then GAPPS_ZIP_SIGN_KEY env basename, else committed AOSP testkey.
+_sign_basename = os.environ.get("GAPPS_ZIP_SIGN_KEY", "").strip()
+if not _sign_basename:
+    if (GAPPS_BUILD_SIGN / "gapps_zip.pk8").is_file() and (
+        GAPPS_BUILD_SIGN / "gapps_zip.x509.pem"
+    ).is_file():
+        _sign_basename = "gapps_zip"
+    else:
+        _sign_basename = "testkey"
+GAPPS_BUILD_SIGN_KEY = GAPPS_BUILD_SIGN / _sign_basename
 
 GAPPS_OUT = GAPPS_TOP / "out"
 GAPPS_OUT_GARCH = GAPPS_OUT / GARCH
@@ -115,9 +125,9 @@ def build() -> None:
                 GAPPS_BUILD_SIGN_APKSIGNER,
                 "sign",
                 "--key",
-                f"{GAPPS_BUILD_SIGN_TESTKEY}.pk8",
+                f"{GAPPS_BUILD_SIGN_KEY}.pk8",
                 "--cert",
-                f"{GAPPS_BUILD_SIGN_TESTKEY}.x509.pem",
+                f"{GAPPS_BUILD_SIGN_KEY}.x509.pem",
                 overlay_target,
             ],
             stdout=subprocess.PIPE,
@@ -171,8 +181,8 @@ def build() -> None:
             "-jar",
             GAPPS_BUILD_SIGN_SIGNAPK,
             "-w",
-            f"{GAPPS_BUILD_SIGN_TESTKEY}.x509.pem",
-            f"{GAPPS_BUILD_SIGN_TESTKEY}.pk8",
+            f"{GAPPS_BUILD_SIGN_KEY}.x509.pem",
+            f"{GAPPS_BUILD_SIGN_KEY}.pk8",
             GAPPS_OUT_ZIP_FILENAME_UNSIGNED,
             GAPPS_OUT_ZIP_FILENAME,
         ],

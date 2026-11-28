@@ -112,3 +112,21 @@ End-user flashing and `mtg-config.txt` instructions live in [FLASHING.md](FLASHI
 ## CI later
 
 The same release flow can be moved into GitLab CI later with a self-hosted runner. The local `scripts/release.sh` script is the reference workflow: verify, build zips, publish release assets only.
+
+## Signing keys
+
+Official BlissOS zip signatures use the `gapps_zip` key stored as GitHub Actions
+secrets on this repo (`GAPPS_ZIP_SIGN_PK8_BASE64`, `GAPPS_ZIP_SIGN_X509_PEM`).
+CI runs `cicd/materialize-sign-keys.sh` before packaging. The public certificate
+is committed at `build/sign/gapps_zip.x509.pem`. Without secrets, builds fall
+back to the AOSP `testkey` in-tree.
+
+Local release with the BlissOS key:
+
+```bash
+export GAPPS_ZIP_SIGN_PK8_BASE64="$(base64 -w0 /path/to/gapps_zip.pk8)"
+export GAPPS_ZIP_SIGN_X509_PEM="$(cat /path/to/gapps_zip.x509.pem)"
+./cicd/materialize-sign-keys.sh
+./scripts/release.sh 17.0.0 --arch x86_64
+```
+

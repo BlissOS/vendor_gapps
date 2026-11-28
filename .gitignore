@@ -7,3 +7,6 @@ overlay/**/dist/
 
 # gapps log
 gapps_log
+
+# BlissOS release signing private key (use GitHub secrets)
+build/sign/gapps_zip.pk8
