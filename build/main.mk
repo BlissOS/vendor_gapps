@@ -16,3 +16,12 @@ gapps_arm:
 gapps_arm64:
 	@echo "Compiling GApps for arm64..."
 	@$(BUILD_GAPPS) arm64 2>&1
+
+gapps_x86_64:
+	@echo "Compiling GApps for x86_64..."
+	@$(BUILD_GAPPS) x86_64 2>&1
+
+gapps_all: gapps_arm gapps_arm64 gapps_x86_64
+
+release:
+	@bash scripts/release.sh $(RELEASE_ARGS)

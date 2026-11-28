@@ -1,6 +1,14 @@
 # vendor_gapps
 
-**GApps for android devices**
+**GApps for android devices** (BlissOS fork with x86_64)
+
+Bliss OS releases
+-------------------
+Bliss OS **ships vanilla ISOs only**. End users install GApps by flashing an
+`x86_64` zip from [BlissOS/vendor_gapps Releases](https://github.com/BlissOS/vendor_gapps/releases)
+in recovery (see [docs/FLASHING.md](docs/FLASHING.md)). The `blissify -g` path
+inherits these makefiles for local/dev builds and is not the release channel.
+
 
 Build standalone zips
 -------------------
@@ -16,10 +24,24 @@ _make gapps_arm_
 _make gapps_arm64_
 - compile signed flashable GApps for arm64
 
+_make gapps_x86_64_
+- compile signed flashable GApps for x86_64
+
+_make gapps_all_
+- compile signed flashable GApps for arm, arm64, and x86_64
+
+Releases
+-------------------
+See [docs/RELEASE.md](docs/RELEASE.md) for publishing verified flashable zip releases to GitLab.
+
+Flashing (end users)
+-------------------
+See [docs/FLASHING.md](docs/FLASHING.md) for zip install steps and optional `mtg-config.txt` fingerprint override.
+
 Build inline with Android
 -------------------
 1. Sync this repo to `$GAPPS_PATH` where `$GAPPS_PATH` is the path to this repo
-2. Include `$GAPPS_PATH/$ARCH/$ARCH-vendor.mk` where `$ARCH` is arm, or arm64 depending on the device's architecture
+2. Include `$GAPPS_PATH/$ARCH/$ARCH-vendor.mk` where `$ARCH` is arm, arm64, or x86_64 depending on the device's architecture
 
 Explanation of pinned blobs
 -------------------

@@ -137,6 +137,38 @@ class cc_prebuilt_library_shared(SoongPrebuilt):
         return self._to_blueprint(props)
 
 
+class cc_prebuilt_library_shared_multilib(SoongModule):
+    def __init__(self, target_name: str, lib_path: str, lib64_path: str):
+        super().__init__()
+
+        self.name = Path(lib_path).stem
+        self.lib_src = f"proprietary/{lib_path}"
+        self.lib64_src = f"proprietary/{lib64_path}"
+
+    def to_blueprint(self) -> str:
+        props = {
+            "name": self.name,
+            "strip": {
+                "none": True,
+            },
+            "target": {
+                "android_x86": {
+                    "srcs": [self.lib_src],
+                    "shared_libs": ["libc", "libc++", "libm", "libdl"],
+                },
+                "android_x86_64": {
+                    "srcs": [self.lib64_src],
+                    "shared_libs": ["libc", "libc++", "libm", "libdl"],
+                },
+            },
+            "compile_multilib": "both",
+            "prefer": True,
+            "product_specific": True,
+        }
+
+        return self._to_blueprint(props)
+
+
 class dex_import(SoongPrebuilt):
     def to_blueprint(self) -> str:
         props = {
@@ -275,6 +307,39 @@ def parse_proprietary_files(target_name: str, path: str) -> list:
     return sorted(packages, key=lambda x: (x.soong_module, x.name))
 
 
+def merge_x86_64_latinime(packages: list, target_name: str) -> list:
+    lib_path = "product/lib/libjni_latinimegoogle.so"
+    lib64_path = "product/lib64/libjni_latinimegoogle.so"
+
+    has_lib = any(
+        isinstance(x, cc_prebuilt_library_shared)
+        and x.install_path == lib_path
+        for x in packages
+    )
+    has_lib64 = any(
+        isinstance(x, cc_prebuilt_library_shared)
+        and x.install_path == lib64_path
+        for x in packages
+    )
+
+    if not (has_lib and has_lib64):
+        return packages
+
+    packages = [
+        x
+        for x in packages
+        if not (
+            isinstance(x, cc_prebuilt_library_shared)
+            and x.install_path in {lib_path, lib64_path}
+        )
+    ]
+    packages.append(
+        cc_prebuilt_library_shared_multilib(target_name, lib_path, lib64_path)
+    )
+
+    return sorted(packages, key=lambda x: (x.soong_module, x.name))
+
+
 def generate(targets: list[GappsTarget]) -> None:
     for target in targets:
         packages = parse_proprietary_files(
@@ -289,10 +354,17 @@ def generate(targets: list[GappsTarget]) -> None:
         packages_tangorpro = parse_proprietary_files(
             target.name, f"proprietary-files-{target.name}-tangorpro.txt"
         )
+
+        if target.name == "x86_64":
+            packages = merge_x86_64_latinime(packages, target.name)
+
         packages_all = sorted(
             packages + packages_mtg + packages_nongrouper + packages_tangorpro,
             key=lambda x: (x.soong_module, x.name),
         )
+
+        if target.name == "x86_64":
+            packages_all = merge_x86_64_latinime(packages_all, target.name)
 
         with open(f"{target.name}/Android.bp", "+wt") as f:
             f.write("// Automatically generated file. DO NOT MODIFY\n")
@@ -378,6 +450,15 @@ if __name__ == "__main__":
             ),
             GappsTarget(
                 name="arm64",
+                soong_imports=["vendor/gapps/common"],
+                additional_namespaces=[],
+                additional_packages=[],
+                additional_makefiles_to_inherit=[
+                    "vendor/gapps/common/common-vendor.mk",
+                ],
+            ),
+            GappsTarget(
+                name="x86_64",
                 soong_imports=["vendor/gapps/common"],
                 additional_namespaces=[],
                 additional_packages=[],

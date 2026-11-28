@@ -1,0 +1,3 @@
+product/priv-app/Velvet/Velvet.apk;PRESIGNED
+
+product/priv-app/SetupWizardPrebuilt/SetupWizardPrebuilt.apk;OVERRIDES=Provision;PRESIGNED

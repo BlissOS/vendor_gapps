@@ -116,14 +116,222 @@ remove_big_optional_apps() {
   rm -rf system_ext/priv-app/SetupWizard
 }
 
+
+# Optional fingerprint override (none|fugu|cheets|hatch|tangorpro)
+FP_CHOICE=none
+# Props depth (fingerprint|full)
+PROPS_MODE=fingerprint
+
+FP_FUGU="google/fugu/fugu:8.0.0/OPR2.170623.027/4397545:user/release-keys"
+FP_CHEETS="google/kevin/kevin_cheets:7.1.1/R61-9765.85.0/4391409:user/release-keys"
+FP_HATCH="google/hatch/hatch_cheets:11/R107-15117.112.0/9196637:user/release-keys"
+FP_TANGORPRO="google/tangorpro/tangorpro:16/BP4A.260205.001/14624666:user/release-keys"
+
+find_mtg_config() {
+  local f zip_dir dir
+  for dir in \
+      /sdcard \
+      /sdcard/Documents \
+      /sdcard/Download \
+      /sdcard/Downloads \
+      /data/media/0 \
+      /data/media/0/Documents \
+      /data/media/0/Download \
+      /data/media/0/Downloads \
+      /mnt/sdcard \
+      /mnt/sdcard/Documents \
+      /mnt/sdcard/Download \
+      /mnt/sdcard/Downloads; do
+    for f in "$dir/mtg-config.txt" "$dir/MindTheGapps.prop"; do
+      if [ -f "$f" ]; then
+        echo "$f"
+        return 0
+      fi
+    done
+  done
+  zip_dir=$(dirname "$ZIP")
+  for f in "$zip_dir/mtg-config.txt" "$zip_dir/MindTheGapps.prop"; do
+    if [ -f "$f" ]; then
+      echo "$f"
+      return 0
+    fi
+  done
+  return 1
+}
+
+parse_mtg_config() {
+  local cfg="$1" key value
+  FP_CHOICE=none
+  PROPS_MODE=fingerprint
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=$(echo "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+    case "$line" in
+      ''|\#*) continue ;;
+    esac
+    key=$(echo "$line" | cut -d= -f1 | sed 's/[[:space:]]*$//')
+    value=$(echo "$line" | cut -d= -f2- | sed 's/^[[:space:]]*//')
+    case "$key" in
+      fingerprint)
+        case "$value" in
+          none|fugu|cheets|hatch|hatch_cheets|tangorpro) FP_CHOICE="$value" ;;
+          *) ui_print "Ignoring unknown fingerprint=$value" ;;
+        esac
+        ;;
+      props_mode)
+        case "$value" in
+          fingerprint|full) PROPS_MODE="$value" ;;
+          *) ui_print "Ignoring unknown props_mode=$value" ;;
+        esac
+        ;;
+    esac
+  done < "$cfg"
+}
+
+set_prop_in_file() {
+  local file="$1"
+  local key="$2"
+  local value="$3"
+  local append_if_missing="$4"
+
+  [ -f "$file" ] || return 0
+
+  if grep -q "^${key}=" "$file"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$file"
+  elif [ "$append_if_missing" = "1" ]; then
+    printf '%s=%s\n' "$key" "$value" >> "$file"
+  fi
+}
+
+load_fingerprint_props() {
+  FP_VALUE=""
+  FP_BRAND=""
+  FP_MANUFACTURER=""
+  FP_NAME=""
+  FP_DEVICE=""
+  FP_MODEL=""
+  FP_PRODUCT=""
+  FP_DESCRIPTION=""
+
+  case "$FP_CHOICE" in
+    fugu)
+      FP_VALUE="$FP_FUGU"
+      FP_BRAND="google"
+      FP_MANUFACTURER="google"
+      FP_NAME="fugu"
+      FP_DEVICE="fugu"
+      FP_MODEL="Nexus Player"
+      FP_PRODUCT="fugu"
+      FP_DESCRIPTION="fugu-user 8.0.0 OPR2.170623.027 4397545 release-keys"
+      ;;
+    cheets)
+      FP_VALUE="$FP_CHEETS"
+      FP_BRAND="google"
+      FP_MANUFACTURER="google"
+      FP_NAME="kevin"
+      FP_DEVICE="kevin_cheets"
+      FP_MODEL="ChromeOS"
+      FP_PRODUCT="kevin"
+      FP_DESCRIPTION="kevin-user 7.1.1 R61-9765.85.0 4391409 release-keys"
+      ;;
+    hatch|hatch_cheets)
+      # Product identity from live hatch_cheets dumps; fingerprint from
+      # ChromeOS hatch recovery (R107). SKU marketing names vary by OEM.
+      FP_VALUE="$FP_HATCH"
+      FP_BRAND="google"
+      FP_MANUFACTURER="Google"
+      FP_NAME="hatch"
+      FP_DEVICE="hatch_cheets"
+      FP_MODEL="hatch"
+      FP_PRODUCT="hatch"
+      FP_DESCRIPTION="hatch-user 11 R107-15117.112.0 9196637 release-keys"
+      ;;
+    tangorpro)
+      FP_VALUE="$FP_TANGORPRO"
+      FP_BRAND="google"
+      FP_MANUFACTURER="Google"
+      FP_NAME="tangorpro"
+      FP_DEVICE="tangorpro"
+      FP_MODEL="Pixel Tablet"
+      FP_PRODUCT="tangorpro"
+      FP_DESCRIPTION="tangorpro-user 16 BP4A.260205.001 14624666 release-keys"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+  return 0
+}
+
+apply_fingerprint_to_file() {
+  local file="$1"
+  [ -f "$file" ] || return 0
+
+  ui_print "Patching $file"
+  # Always set fingerprint; append if missing
+  set_prop_in_file "$file" "ro.build.fingerprint" "$FP_VALUE" 1
+  # Description: replace if present; append only in full mode
+  if [ "$PROPS_MODE" = "full" ]; then
+    set_prop_in_file "$file" "ro.build.description" "$FP_DESCRIPTION" 1
+  else
+    set_prop_in_file "$file" "ro.build.description" "$FP_DESCRIPTION" 0
+  fi
+
+  if [ "$PROPS_MODE" = "full" ]; then
+    set_prop_in_file "$file" "ro.product.brand" "$FP_BRAND" 1
+    set_prop_in_file "$file" "ro.product.manufacturer" "$FP_MANUFACTURER" 1
+    set_prop_in_file "$file" "ro.product.name" "$FP_NAME" 1
+    set_prop_in_file "$file" "ro.product.device" "$FP_DEVICE" 1
+    set_prop_in_file "$file" "ro.product.model" "$FP_MODEL" 1
+    set_prop_in_file "$file" "ro.build.product" "$FP_PRODUCT" 1
+  fi
+}
+
+apply_fingerprint_override() {
+  local cfg
+
+  FP_CHOICE=none
+  PROPS_MODE=fingerprint
+
+  if cfg=$(find_mtg_config); then
+    ui_print "Using config: $cfg"
+    parse_mtg_config "$cfg"
+  else
+    ui_print "No mtg-config.txt; fingerprint unchanged"
+    return 0
+  fi
+
+  if [ "$FP_CHOICE" = "none" ]; then
+    ui_print "Fingerprint override: unchanged"
+    return 0
+  fi
+
+  if ! load_fingerprint_props; then
+    ui_print "Fingerprint override: unchanged"
+    return 0
+  fi
+
+  ui_print "Fingerprint override: $FP_CHOICE ($PROPS_MODE)"
+  ui_print "$FP_VALUE"
+
+  apply_fingerprint_to_file "$SYSTEM_OUT/build.prop"
+  if [ -n "$PRODUCT_BLOCK" ]; then
+    apply_fingerprint_to_file "/product/build.prop"
+    apply_fingerprint_to_file "/product/etc/build.prop"
+  else
+    apply_fingerprint_to_file "$SYSTEM_OUT/product/build.prop"
+    apply_fingerprint_to_file "$SYSTEM_OUT/product/etc/build.prop"
+  fi
+  if [ -n "$SYSTEM_EXT_BLOCK" ]; then
+    apply_fingerprint_to_file "/system_ext/build.prop"
+  else
+    apply_fingerprint_to_file "$SYSTEM_OUT/system_ext/build.prop"
+  fi
+}
+
+
 ui_print "**********************"
 ui_print "MindTheGapps installer"
 ui_print "**********************"
-
-if ! unzip -t "$ZIP"; then
-  ui_print "Package is corrupted! Aborting"
-  exit 1
-fi
 
 ui_print "Extracting files"
 TMP=/tmp
@@ -236,6 +444,9 @@ if [ -n "$SYSTEM_EXT_BLOCK" ]; then
     error_mounting "/system_ext"
   fi
 fi
+
+# Optional build fingerprint override (config file)
+apply_fingerprint_override
 
 # Compute storage requirements
 SYSTEM_STORAGE=`df $SYSTEM_MNT | tail -1 | tr -s ' ' | cut -d ' ' -f4`
