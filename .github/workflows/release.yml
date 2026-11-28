@@ -1,0 +1,80 @@
+name: Release
+
+# Publish signed MindTheGapps zips as a GitHub Release.
+# Trigger from Actions → Release → Run workflow (no local pip/java required).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. 17.0.0 or 17.0.0-r1)"
+        required: true
+        type: string
+      arches:
+        description: "Architectures (space-separated: x86_64, arm, arm64)"
+        required: true
+        default: "x86_64"
+        type: string
+      dry_run:
+        description: "Build and verify only; do not tag or publish"
+        required: false
+        default: false
+        type: boolean
+      skip_verify:
+        description: "Skip priv-app permission verification"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-parse python3-requests zip unzip openjdk-17-jre-headless
+
+          curl -fsSL --output aapt2.jar \
+            https://dl.google.com/android/maven2/com/android/tools/build/aapt2/8.12.0-alpha05-12782657/aapt2-8.12.0-alpha05-12782657-linux.jar
+          sudo unzip -qo -d /usr/bin aapt2.jar aapt2
+          sudo chmod +x /usr/bin/aapt2
+          rm -f aapt2.jar
+
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Materialize BlissOS signing key
+        run: ./cicd/materialize-sign-keys.sh
+        env:
+          GAPPS_ZIP_SIGN_PK8_BASE64: ${{ secrets.GAPPS_ZIP_SIGN_PK8_BASE64 }}
+          GAPPS_ZIP_SIGN_X509_PEM: ${{ secrets.GAPPS_ZIP_SIGN_X509_PEM }}
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Run release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GAPPS_RELEASE_ALLOW_DIRTY: "1"
+        run: |
+          set -euo pipefail
+          ARGS=( "${{ inputs.tag }}" )
+          # shellcheck disable=SC2206
+          ARCH_LIST=( ${{ inputs.arches }} )
+          for arch in "${ARCH_LIST[@]}"; do
+            ARGS+=( --arch "$arch" )
+          done
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=( --dry-run )
+          fi
+          if [ "${{ inputs.skip_verify }}" = "true" ]; then
+            ARGS+=( --skip-verify )
+          fi
+          bash scripts/release.sh "${ARGS[@]}"

@@ -21,11 +21,26 @@ Authenticate `gh` against GitHub:
 gh auth login
 ```
 
-## Quick release
+## Quick release (GitHub Actions — preferred on build servers)
+
+No local pip/Java required. On [BlissOS/vendor_gapps → Actions → Release](https://github.com/BlissOS/vendor_gapps/actions/workflows/release.yml):
+
+1. **Run workflow**
+2. Set **tag** (e.g. `17.0.0`)
+3. Set **arches** (default `x86_64`)
+4. Optionally enable **dry_run**
+
+Uses repo secrets `GAPPS_ZIP_SIGN_*` for the BlissOS zip key.
+
+## Quick release (local)
+
+Needs `python3-parse`, `python3-requests` (or `pip3 install -r requirements.txt`), Java, and `gh`.
 
 From a clean working tree on the branch you want to release:
 
 ```bash
+sudo apt install python3-parse python3-requests openjdk-17-jre-headless
+./cicd/materialize-sign-keys.sh   # if using BlissOS secrets/env
 ./scripts/release.sh 17.0.0
 ```
 

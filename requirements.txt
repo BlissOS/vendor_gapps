@@ -1,0 +1,5 @@
+# Host deps for scripts/release.sh and cicd/verify-permissions.py
+# Prefer distro packages when available:
+#   sudo apt install python3-parse python3-requests
+parse
+requests

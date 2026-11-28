@@ -179,13 +179,18 @@ if [[ "$SKIP_PUSH" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
 fi
 
 if ! python3 -c 'import parse, requests' >/dev/null 2>&1; then
-    die 'install python dependencies with: pip3 install --user parse requests'
+    die 'missing python modules parse/requests. On Debian/Ubuntu: sudo apt install python3-parse python3-requests
+Or: pip3 install -r requirements.txt (prefer apt on build servers).'
 fi
 
 git remote get-url "$REMOTE" >/dev/null 2>&1 || die "unknown git remote: $REMOTE"
 
 if [[ -n "$(git status --porcelain)" ]]; then
-    die "working tree is not clean; commit or stash changes before releasing"
+    if [[ "${GAPPS_RELEASE_ALLOW_DIRTY:-0}" == "1" ]]; then
+        log "working tree dirty (GAPPS_RELEASE_ALLOW_DIRTY=1); continuing"
+    else
+        die "working tree is not clean; commit or stash changes before releasing"
+    fi
 fi
 
 if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
@@ -238,7 +243,11 @@ fi
 
 if [[ "$SKIP_VERIFY" -eq 0 ]]; then
     log "verifying priv-app permissions"
-    export AAPT2="$(bash cicd/bootstrap-aapt2.sh)"
+    if command -v aapt2 >/dev/null 2>&1; then
+        export AAPT2="$(command -v aapt2)"
+    else
+        export AAPT2="$(bash cicd/bootstrap-aapt2.sh)"
+    fi
     python3 cicd/verify-permissions.py
 else
     log "skipping priv-app permission verification"
