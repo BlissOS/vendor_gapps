@@ -140,6 +140,8 @@ class cc_prebuilt_library_shared(SoongPrebuilt):
 class cc_prebuilt_library_shared_multilib(SoongModule):
     def __init__(self, target_name: str, lib_path: str, lib64_path: str):
         super().__init__()
+        # Helper class name must not become the Soong module type.
+        self.soong_module = "cc_prebuilt_library_shared"
 
         self.name = Path(lib_path).stem
         self.lib_src = f"proprietary/{lib_path}"
